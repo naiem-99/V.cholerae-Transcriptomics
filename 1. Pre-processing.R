@@ -1,90 +1,100 @@
-# ── Section 1 │ Workspace & packages ──────────────────────────────────────────
+# Vibrio cholerae O1: stool vs vomit paired RNA-seq analysis
+#
+# Figure 1   (A) PCA, (B) volcano plot
+# Figure 2   Heatmap of the top 20 DEGs
+# Figure 3   Genome-wide distribution of DEGs
+# Figure 4   KEGG GSEA bubble plot
+# Figure S1  Virulence gene expression
+#
+# Submission figures are written to 1.Final_Paired_results/Submission_Figures/
+# as .pdf, .tif (600 dpi) and .png (600 dpi).
 
-setwd("D:/ICDDRB_Feb/1.Sadia_Apu_RNAseq/1.Final_VC_RNAseq_10_11/5.Final_Analysis_paired")
 
-library(limma);        library(edgeR)
-library(dplyr);        library(tibble)
-library(stringr);      library(matrixStats)
-library(ggplot2);      library(ggrepel)
-library(patchwork);    library(scales)
-library(ComplexHeatmap); library(circlize); library(grid)
-library(clusterProfiler); library(enrichplot)
-library(rtracklayer)
-library(vegan)
+# 1. Workspace and packages ----------------------------------------------------
 
 rm(list = ls()); gc()
 
-dir.create("1.Final_Paired_results", showWarnings = FALSE)
 
-# ── Section 2 │ Data loading ──────────────────────────────────────────────────
+library(limma)
+library(edgeR)
+library(dplyr)
+library(tibble)
+library(stringr)
+library(matrixStats)
+library(readr)
+library(ggplot2)
+library(ggrepel)
+library(patchwork)
+library(scales)
+library(ComplexHeatmap)
+library(circlize)
+library(grid)
+library(clusterProfiler)
+library(enrichplot)
+library(rtracklayer)
+library(vegan)
+library(ragg)
 
-# Read the count data
+RAW_DIR <- "Raw_Files"
+RES_DIR <- "1.Final_Paired_results"
+SUB_DIR <- file.path(RES_DIR, "Submission_Figures")
+CSV_ENC <- "windows-1252"
+
+dir.create(RES_DIR, showWarnings = FALSE)
+dir.create(SUB_DIR, showWarnings = FALSE)
+
+
+# 2. Data loading --------------------------------------------------------------
 
 name_map <- c("S21" = "S01", "S23" = "S02", "S24" = "S03", "S25" = "S04", "S26" = "S05",
               "S30" = "V01", "S33" = "V02", "S34" = "V03", "S35" = "V04", "S37" = "V05")
 
-count_data_all <- read.csv("D:/ICDDRB_Feb/1.Sadia_Apu_RNAseq/1.Final_VC_RNAseq_10_11/5.Final_Analysis_paired/Raw_Files/ASVS.counts.genes.csv", check.names = FALSE) %>%
+count_data_all <- read.csv(file.path(RAW_DIR, "ASVS.counts.genes.csv"), check.names = FALSE) %>%
   rename_with(~ ifelse(.x %in% names(name_map), name_map[.x], .x))
 
-# Read the annotation file
+annotation_file <- read.csv(file.path(RAW_DIR, "VC_genes-Ng-file.csv"), check.names = FALSE) %>%
+  distinct(`N16961 locus`, .keep_all = TRUE)
 
-annotation_file <- read.csv("D:/ICDDRB_Feb/1.Sadia_Apu_RNAseq/1.Final_VC_RNAseq_10_11/5.Final_Analysis_paired/Raw_Files/VC_genes-Ng-file.csv", check.names = FALSE)%>% 
-                   distinct(`N16961 locus`, .keep_all = T)
+uniprot <- read.csv(file.path(RAW_DIR, "uniprotkb_proteome_UP000000584_2026_06_17.csv"),
+                    check.names = FALSE) %>%
+  mutate(GENEID    = str_extract(`Gene Names`, "VC_[A-Z0-9]+"),
+         Gene_Name = na_if(trimws(gsub("VC_[A-Z0-9]+", "", `Gene Names`)), ""),
+         GENEID    = coalesce(GENEID, "0"),
+         Gene_Name = coalesce(Gene_Name, "0")) %>%
+  dplyr::select(GENEID, Gene_Name)
 
-# Read the Uniprot proteome file
 
-uniprotkb_proteome_file <- read.csv(
-  "D:/ICDDRB_Feb/1.Sadia_Apu_RNAseq/1.Final_VC_RNAseq_10_11/5.Final_Analysis_paired/Raw_Files/uniprotkb_proteome_UP000000584_2026_06_17.csv", check.names = FALSE) %>%
-  dplyr::select(`Protein names`, `Gene Names`) %>%
-  mutate(
-    GENEID    = ifelse(is.na(str_extract(`Gene Names`, "VC_[A-Z0-9]+")), "0",
-                       str_extract(`Gene Names`, "VC_[A-Z0-9]+")),
-    Gene_Name = ifelse(is.na(na_if(trimws(gsub("VC_[A-Z0-9]+", "", `Gene Names`)), "")), "0",
-                       na_if(trimws(gsub("VC_[A-Z0-9]+", "", `Gene Names`)), ""))
-  ) %>%dplyr::select(GENEID, Gene_Name)
-
-uniprotkb_proteome_file[1:5,]
-
-# ── Section 3 │ Merge & annotate ──────────────────────────────────────────────
+# 3. Merge and annotate --------------------------------------------------------
 
 Merged_Data2 <- count_data_all %>%
   inner_join(annotation_file, by = "Geneid") %>%
-  mutate(GENEID = `N16961 locus`) %>%as.data.frame() %>%
-  left_join(uniprotkb_proteome_file, by = "GENEID") %>%
-  mutate(GeneName_Merged = case_when(
-  !is.na(`C6706 symbol`) & `C6706 symbol` != "0" ~ `C6706 symbol`,
-      TRUE ~ Gene_Name))
+  mutate(GENEID = `N16961 locus`) %>%
+  left_join(uniprot, by = "GENEID") %>%
+  mutate(GeneName_Merged = ifelse(!is.na(`C6706 symbol`) & `C6706 symbol` != "0",
+                                  `C6706 symbol`, Gene_Name))
 
-Merged_Data2[1:5,]
-
-write.csv(Merged_Data2, "D:/ICDDRB_Feb/1.Sadia_Apu_RNAseq/1.Final_VC_RNAseq_10_11/5.Final_Analysis_paired/Merged_Data2.csv", row.names = FALSE)
-
-# Gene symbol lookup
+write.csv(Merged_Data2, file.path(RES_DIR, "Merged_Data2.csv"), row.names = FALSE)
 
 gene_symbols <- Merged_Data2 %>%
   distinct(GENEID, .keep_all = TRUE) %>%
-  mutate(
-    Symbol2     = case_when(
-      !is.na(GeneName_Merged) &
-        GeneName_Merged != "0" &
-        GeneName_Merged != ""   ~ GeneName_Merged,
-      TRUE                      ~ GENEID
-    ),
-    Description = `N16961 annotation`,
-    Symbol      = ifelse(Symbol2 == GENEID, GENEID, paste0(GENEID, " = ", Symbol2))
-  ) %>%
-  dplyr::select(GENEID, Symbol2, Symbol, Description,`C6706 annotation`)
+  mutate(Symbol2     = ifelse(!is.na(GeneName_Merged) & !GeneName_Merged %in% c("0", ""),
+                              GeneName_Merged, GENEID),
+         Description = `N16961 annotation`,
+         Symbol      = ifelse(Symbol2 == GENEID, GENEID, paste0(GENEID, " = ", Symbol2))) %>%
+  dplyr::select(GENEID, Symbol2, Symbol, Description, `C6706 annotation`)
 
-gene_symbols[1:5,]
 
-# ── Section 4 │ Paired count matrix ───────────────────────────────────────────
+# 4. Paired count matrix and sample table --------------------------------------
 
-Merged_Data_paired_count <- Merged_Data2 %>%dplyr::select(GENEID,S01, S02, S03, S04, S05,V01, V02, V03, V04, V05) %>% distinct(GENEID, .keep_all = TRUE)
+samples <- c("S01", "S02", "S03", "S04", "S05", "V01", "V02", "V03", "V04", "V05")
 
-dim(Merged_Data_paired_count)
+Merged_Data_paired_count <- Merged_Data2 %>%
+  dplyr::select(GENEID, all_of(samples)) %>%
+  distinct(GENEID, .keep_all = TRUE)
 
-Merged_Data_paired_count[1:5,]
+write.csv(Merged_Data_paired_count, file.path(RES_DIR, "Merged_Data_paired_count.csv"), row.names = FALSE)
 
-stopifnot("Column order mismatch!" = all(colnames(Merged_Data_paired_count)[-1] == Paired_Sample$Sample))
-
-write.csv(Merged_Data_paired_count,"1.Final_Paired_results/Merged_Data_paired_count.csv", row.names = FALSE)
+Paired_Sample <- data.frame(
+  Sample      = samples,
+  Sample_type = rep(c("Stool", "Vomit"), each = 5),
+  Patient     = factor(rep(c("P01", "P02", "P03", "P04", "P05"), times = 2)))
