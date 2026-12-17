@@ -77,3 +77,5 @@ draw_heatmap <- function() {
 
 save_figure(draw_heatmap, file.path(RES_DIR, "Fig3_Heatmap.png"), width = FIG_W, height = 5.55)
 save_submission_figure(draw_heatmap, "Figure_2", width = FIG_W, height = 5.55)
+
+draw_heatmap()

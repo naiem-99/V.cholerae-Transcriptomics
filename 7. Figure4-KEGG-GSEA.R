@@ -84,3 +84,5 @@ FIG4_H <- 0.3 * nrow(gsea_fig4) + 2.2
 
 save_figure(fig_gsea, file.path(RES_DIR, "Fig4_GSEA.png"), width = FIG4_W, height = FIG4_H)
 save_submission_figure(fig_gsea, "Figure_4", width = FIG4_W, height = FIG4_H)
+
+print(fig_gsea)

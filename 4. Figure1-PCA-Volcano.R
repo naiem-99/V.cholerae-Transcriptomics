@@ -48,6 +48,9 @@ fig_pca <- fig_pca_base +
 save_figure(fig_pca_base, file.path(RES_DIR, "Fig1_PCA.png"),       width = 3.3, height = 3.9)
 save_figure(fig_pca,      file.path(RES_DIR, "Fig1_PCA_p_val.png"), width = 3.3, height = 3.9)
 
+print(fig_pca_base)
+print(fig_pca)
+
 
 # 9. Figure 1B: volcano plot ---------------------------------------------------
 
@@ -115,6 +118,8 @@ fig_volcano <- ggplot(volcano_df, aes(x = logFC, y = -log10(adj.P.Val))) +
 
 save_figure(fig_volcano, file.path(RES_DIR, "Fig2_Volcano.png"), width = 4.2, height = 3.9)
 
+print(fig_volcano)
+
 
 # 10. Figure 1: panels A and B -------------------------------------------------
 
@@ -125,3 +130,5 @@ fig1 <- (fig_pca + fig_volcano) +
         plot.tag.position = c(0, 1))
 
 save_submission_figure(fig1, "Figure_1", width = FIG_W, height = 3.9)
+
+print(fig1)

@@ -55,4 +55,7 @@ save_figure(fig_virulence_base, file.path(RES_DIR, "FigS1_Virulence_Genes01.png"
 save_figure(fig_virulence,      file.path(RES_DIR, "FigS1_Virulence_Genes.png"),   width = FIG_W, height = 3.1)
 save_submission_figure(fig_virulence, "Figure_S1", width = FIG_W, height = 3.1)
 
+print(fig_virulence_base)
+print(fig_virulence)
+
 list.files(SUB_DIR)

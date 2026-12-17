@@ -199,3 +199,5 @@ fig_genome <- ggplot(res_genome, aes(x = Mid_gene, y = logFC, colour = Expressio
 
 save_figure(fig_genome, file.path(RES_DIR, "Fig5_GenomicPosition.png"), width = FIG_W, height = 7)
 save_submission_figure(fig_genome, "Figure_3", width = FIG_W, height = 7)
+
+print(fig_genome)
